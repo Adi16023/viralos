@@ -81,11 +81,10 @@ describe("sign-in allowlist", () => {
 });
 
 describe("demo hosts", () => {
-  it("matches the public demo domains", () => {
-    expect(isDemoHostname("app.viralos.in")).toBe(true);
-    expect(isDemoHostname("viralos.in")).toBe(true);
-    expect(isDemoHostname("viralos.in")).toBe(true);
-    expect(isDemoHostname("Viralos.dev")).toBe(true);
+  it("treats the Viralos production domains as real, not a demo", () => {
+    expect(isDemoHostname("app.viralos.in")).toBe(false);
+    expect(isDemoHostname("APP.viralos.in")).toBe(false);
+    expect(isDemoHostname("viralos.in")).toBe(false);
   });
 
   it("never matches a self-hosted domain", () => {

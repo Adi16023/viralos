@@ -77,18 +77,18 @@ export function isUnifiedLogin(): boolean {
  * entire point of self-hosting. components/demo-notice.tsx uses the same list
  * for its banner.
  */
-export const DEMO_HOSTS = [
-  "app.viralos.in",
-  "viralos.in",
-  "viralos.in",
-] as const;
+// Public demo hosts get sign-in switched off and a "this is a demo" banner.
+// Viralos runs no demo: app.viralos.in is the real product, so the list is
+// empty. Add a hostname here only for a deployment that must never sign
+// anyone in.
+export const DEMO_HOSTS: readonly string[] = [];
 
 /** The first demo host, shown when the banner is rendered without a browser. */
-export const DEMO_HOST = DEMO_HOSTS[0];
+export const DEMO_HOST = DEMO_HOSTS[0] ?? "";
 
 /** True when a hostname (port already removed) is one of the public demo hosts. */
 export function isDemoHostname(hostname: string): boolean {
-  return (DEMO_HOSTS as readonly string[]).includes(hostname.toLowerCase());
+  return DEMO_HOSTS.includes(hostname.toLowerCase());
 }
 
 /**
