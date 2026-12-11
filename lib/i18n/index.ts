@@ -1,26 +1,30 @@
-import esCatalog from "./es.json";
-import ptBRCatalog from "./pt-BR.json";
-import ruCatalog from "./ru.json";
-import zhTW from "./zh-TW.json";
+import hiCatalog from "./hi.json";
+import knCatalog from "./kn.json";
+import mlCatalog from "./ml.json";
+import ta from "./ta.json";
+import teCatalog from "./te.json";
 
 export const LOCALE_COOKIE = "viralos-locale";
-export type Locale = "en" | "zh-TW" | "pt-BR" | "ru" | "es";
-export type MessageKey = keyof typeof zhTW;
+export const LOCALES = ["en", "ta", "te", "ml", "kn", "hi"] as const;
+export type Locale = (typeof LOCALES)[number];
+export type MessageKey = keyof typeof ta;
 
 // Every catalog must translate exactly the same English keys. `satisfies` makes
 // a missing key a compile error instead of an `undefined` at render time.
-const ptBR = ptBRCatalog satisfies Record<MessageKey, string>;
-const ru = ruCatalog satisfies Record<MessageKey, string>;
-const es = esCatalog satisfies Record<MessageKey, string>;
+const te = teCatalog satisfies Record<MessageKey, string>;
+const ml = mlCatalog satisfies Record<MessageKey, string>;
+const kn = knCatalog satisfies Record<MessageKey, string>;
+const hi = hiCatalog satisfies Record<MessageKey, string>;
 const catalogs: Record<Exclude<Locale, "en">, Record<MessageKey, string>> = {
-  "zh-TW": zhTW,
-  "pt-BR": ptBR,
-  ru,
-  es,
+  ta,
+  te,
+  ml,
+  kn,
+  hi,
 };
 
 export function isLocale(value: unknown): value is Locale {
-  return value === "en" || value === "zh-TW" || value === "pt-BR" || value === "ru" || value === "es";
+  return (LOCALES as readonly unknown[]).includes(value);
 }
 
 export function resolveLocale(value: unknown): Locale {

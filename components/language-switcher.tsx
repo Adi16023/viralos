@@ -10,17 +10,20 @@ function LanguageOptions() {
       <option value="en" lang="en">
         English
       </option>
-      <option value="zh-TW" lang="zh-TW">
-        繁體中文
+      <option value="ta" lang="ta">
+        தமிழ்
       </option>
-      <option value="pt-BR" lang="pt-BR">
-        Português (Brasil)
+      <option value="te" lang="te">
+        తెలుగు
       </option>
-      <option value="ru" lang="ru">
-        Русский
+      <option value="ml" lang="ml">
+        മലയാളം
       </option>
-      <option value="es" lang="es">
-        Español
+      <option value="kn" lang="kn">
+        ಕನ್ನಡ
+      </option>
+      <option value="hi" lang="hi">
+        हिन्दी
       </option>
     </>
   );

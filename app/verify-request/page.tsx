@@ -1,5 +1,6 @@
 import { getI18n } from "@/lib/i18n/server";
 import Link from "next/link";
+import { AuthCard, AuthLogo, AuthShell } from "@/components/auth-shell";
 
 export async function generateMetadata() {
   const { t } = await getI18n();
@@ -12,26 +13,21 @@ export async function generateMetadata() {
 export default async function VerifyRequestPage() {
   const { t } = await getI18n();
   return (
-    <div className="min-h-screen flex items-center justify-center px-6">
-      <div className="w-full max-w-md">
-        <div className="text-center mb-8">
-          <h1 className="text-2xl font-semibold text-foreground">
-            Viralos
-          </h1>
-        </div>
-
-        <div className="panel rounded p-8 text-center">
-          <h2 className="text-lg font-semibold mb-2">{t("Check your email")}</h2>
-          <p className="text-sm text-muted">
+    <AuthShell>
+      <AuthCard>
+        <AuthLogo />
+        <div className="mt-8 text-center">
+          <h1 className="text-xl font-semibold tracking-tight">{t("Check your email")}</h1>
+          <p className="mt-3 text-sm leading-relaxed text-muted">
             {t("We sent you a secure sign-in link. Open it on this device to continue.")}
           </p>
-          <p className="mt-6 text-sm">
-            <Link href="/login" className="text-accent hover:underline">
-              {t("Back to sign in")}
-            </Link>
-          </p>
         </div>
+      </AuthCard>
+      <div className="rounded-[1.25rem] border border-black/10 bg-white px-6 py-5 text-center text-sm">
+        <Link href="/login" className="font-semibold text-accent hover:underline">
+          {t("Back to sign in")}
+        </Link>
       </div>
-    </div>
+    </AuthShell>
   );
 }

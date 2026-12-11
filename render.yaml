@@ -1,0 +1,49 @@
+# Viralos DM worker on Render.
+# Web app stays on Cloudflare / Vercel — this service only runs the queue consumer.
+#
+# Dashboard: New → Blueprint → connect this repo
+# Or: New → Background Worker → use the build/start commands below.
+
+services:
+  - type: worker
+    name: viralos-worker
+    runtime: node
+    plan: starter
+    region: virginia
+    branch: master
+    autoDeploy: true
+    buildCommand: npm install --include=dev && npm run db:generate
+    startCommand: npm run worker
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Set these in the Render dashboard (sync from local .env — do not commit secrets):
+      # DATABASE_URL, REDIS_URL, ENCRYPTION_KEY, NEXTAUTH_URL, NEXTAUTH_SECRET,
+      # CRON_SECRET, FACEBOOK_APP_SECRET, WEBHOOK_VERIFY_TOKEN, META_APP_ID,
+      # META_LOGIN_CONFIG_ID, META_GRAPH_API_VERSION, RESEND_API_KEY, EMAIL_FROM
+      - key: DATABASE_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false
+      - key: ENCRYPTION_KEY
+        sync: false
+      - key: NEXTAUTH_URL
+        sync: false
+      - key: NEXTAUTH_SECRET
+        sync: false
+      - key: CRON_SECRET
+        sync: false
+      - key: FACEBOOK_APP_SECRET
+        sync: false
+      - key: WEBHOOK_VERIFY_TOKEN
+        sync: false
+      - key: META_APP_ID
+        sync: false
+      - key: META_LOGIN_CONFIG_ID
+        sync: false
+      - key: META_GRAPH_API_VERSION
+        value: v25.0
+      - key: RESEND_API_KEY
+        sync: false
+      - key: EMAIL_FROM
+        sync: false

@@ -16,7 +16,6 @@ export function proxy(request: NextRequest) {
   const isProtected = PROTECTED_PREFIXES.some(
     (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`)
   );
-  const isLogin = pathname === "/login";
   const isAuthenticated = hasSessionCookie(request);
 
   if (isProtected && !isAuthenticated) {
@@ -25,10 +24,10 @@ export function proxy(request: NextRequest) {
     return NextResponse.redirect(loginUrl);
   }
 
-  if (isLogin && isAuthenticated) {
-    return NextResponse.redirect(new URL("/dashboard", request.url));
-  }
-
+  // No "/login -> /dashboard" hop here: a cookie only proves a session once
+  // existed. With a stale or expired cookie the dashboard sends the visitor
+  // back to /login, and the two redirects loop forever. The login page checks
+  // the real session instead.
   return NextResponse.next();
 }
 
@@ -38,6 +37,5 @@ export const config = {
     "/automations/:path*",
     "/logs/:path*",
     "/settings/:path*",
-    "/login",
   ],
 };
