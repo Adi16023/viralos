@@ -19,6 +19,10 @@ import {
   type ProcessPostbackJob,
   type ProcessFollowUpJob,
 } from "./client";
+import {
+  createErrorThrottle,
+  DM_WORKER_IDLE_OPTIONS,
+} from "./worker-options";
 import { prisma } from "@/lib/db/client";
 import {
   MetaApiError,
@@ -1787,6 +1791,7 @@ export function createDMWorker(): Worker<DmQueueJob> {
   const worker = new Worker<DmQueueJob>("dm-processing", processJob, {
     connection: getRedisConnection(),
     concurrency: 5,
+    ...DM_WORKER_IDLE_OPTIONS,
     settings: {
       backoffStrategy: (attemptsMade: number) =>
         BACKOFF_DELAYS[Math.min(attemptsMade - 1, BACKOFF_DELAYS.length - 1)],
@@ -1805,15 +1810,26 @@ export function createDMWorker(): Worker<DmQueueJob> {
     void recordWorkerFailure(job, err);
   });
 
+  // BullMQ re-emits a connection-level error on every retry, about ten times a
+  // second while Redis is refusing commands. Record each distinct message at
+  // most once a minute, with how many repeats were skipped.
+  const shouldRecordError = createErrorThrottle();
+
   worker.on("error", (err) => {
-    console.error("[DM Worker] Worker error:", err.message);
+    const { record, suppressed } = shouldRecordError(err.message);
+    if (!record) return;
+    console.error(
+      "[DM Worker] Worker error:",
+      err.message,
+      suppressed > 0 ? `(${suppressed} repeats skipped)` : ""
+    );
     void prisma.operationalEvent
       .create({
         data: {
           source: "WORKER",
           level: "ERROR",
           message: `DM worker process error: ${err.message}`,
-          payload: { name: err.name },
+          payload: { name: err.name, suppressedRepeats: suppressed },
         },
       })
       .catch((recordError) => {

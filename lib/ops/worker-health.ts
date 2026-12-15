@@ -1,8 +1,8 @@
 import { getRedisConnection } from "@/lib/queue/client";
+import { WORKER_HEARTBEAT_TTL_SECONDS } from "@/lib/queue/worker-options";
 
 const WORKER_HEALTH_KEY = "health:worker:dm";
 const WORKER_ALERTS_KEY = "alerts:worker:dm";
-const WORKER_HEARTBEAT_TTL_SECONDS = 120;
 
 export interface WorkerHeartbeat {
   status: "running";

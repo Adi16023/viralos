@@ -80,17 +80,68 @@ async function checkQueue(): Promise<HealthCheck & { counts?: unknown }> {
   }
 }
 
+// The Redis queue client retries forever (BullMQ needs that), so a Redis that
+// refuses commands would hang this request instead of failing it. Give each
+// Redis-backed check a deadline.
+const REDIS_CHECK_TIMEOUT_MS = 5_000;
+
+function withTimeout<T>(promise: Promise<T>, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  return Promise.race([
+    promise,
+    new Promise<T>((resolve) => {
+      timer = setTimeout(() => resolve(fallback), REDIS_CHECK_TIMEOUT_MS);
+    }),
+  ]).finally(() => clearTimeout(timer));
+}
+
+const timedOut = (what: string) => `${what} timed out after ${REDIS_CHECK_TIMEOUT_MS / 1000}s`;
+
+type RedisChecks = {
+  redis: HealthCheck;
+  queue: HealthCheck & { counts?: unknown };
+  worker: Awaited<ReturnType<typeof getWorkerHealth>> & { error?: string };
+};
+
+// Hosted Redis bills or caps every command, and platform health checks and
+// uptime monitors can call this every few seconds. The Redis-backed checks
+// (about three commands) are therefore reused for HEALTH_REDIS_CACHE_SECONDS.
+// The database check stays live. For a probe that touches neither, use
+// /api/health/live.
+const REDIS_CACHE_MS =
+  Number(process.env.HEALTH_REDIS_CACHE_SECONDS ?? 120) * 1000;
+let redisCache: { at: number; value: RedisChecks } | null = null;
+
+async function runRedisChecks(): Promise<RedisChecks> {
+  const [redis, queue, worker] = await Promise.all([
+    withTimeout(checkRedis(), { status: "error", detail: timedOut("Redis ping") } as HealthCheck),
+    withTimeout(checkQueue(), { status: "error", detail: timedOut("Queue count") } as HealthCheck),
+    withTimeout(
+      getWorkerHealth().catch((error) => ({
+        healthy: false,
+        heartbeat: null,
+        ageMs: null,
+        error: error instanceof Error ? error.message : "Worker check failed",
+      })),
+      { healthy: false, heartbeat: null, ageMs: null, error: timedOut("Worker heartbeat read") }
+    ),
+  ]);
+  return { redis, queue, worker };
+}
+
+async function getRedisChecks(): Promise<RedisChecks> {
+  if (redisCache && Date.now() - redisCache.at < REDIS_CACHE_MS) {
+    return redisCache.value;
+  }
+  const value = await runRedisChecks();
+  redisCache = { at: Date.now(), value };
+  return value;
+}
+
 export async function GET() {
-  const [database, redis, queue, worker] = await Promise.all([
+  const [database, { redis, queue, worker }] = await Promise.all([
     checkDatabase(),
-    checkRedis(),
-    checkQueue(),
-    getWorkerHealth().catch((error) => ({
-      healthy: false,
-      heartbeat: null,
-      ageMs: null,
-      error: error instanceof Error ? error.message : "Worker check failed",
-    })),
+    getRedisChecks(),
   ]);
 
   const healthy =

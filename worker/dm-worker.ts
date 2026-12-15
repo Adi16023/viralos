@@ -3,11 +3,14 @@ import { createDMWorker } from "@/lib/queue/dm-worker";
 import { recordWorkerHeartbeat } from "@/lib/ops/worker-health";
 import { reconcileComments } from "@/lib/polling/comment-reconciler";
 import { attachPendingNextReels } from "@/lib/automation/attach-next-reel";
+import { pruneOperationalEvents } from "@/lib/ops/prune";
+import { WORKER_HEARTBEAT_INTERVAL_MS } from "@/lib/queue/worker-options";
 import os from "node:os";
 
 const worker = createDMWorker();
 const startedAt = new Date().toISOString();
-const HEARTBEAT_INTERVAL_MS = 30_000;
+// Every heartbeat is a Redis write, so it runs every 2 minutes, not every 30 s.
+const HEARTBEAT_INTERVAL_MS = WORKER_HEARTBEAT_INTERVAL_MS;
 // Polling safety net for comments that webhooks miss. Runs in the worker because
 // it must fire every few minutes and Vercel's free crons only run once a day.
 const POLL_INTERVAL_MS = Number(
@@ -42,6 +45,24 @@ async function poll() {
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     console.error("[DM Worker] Comment reconciliation failed:", message);
+  }
+  await pruneOncePerDay();
+}
+
+// Old operational events are only useful for recent debugging. Without a limit
+// the table grows forever, so drop anything past the retention window once a day.
+const PRUNE_EVERY_MS = 24 * 60 * 60_000;
+let lastPruneAt = 0;
+
+async function pruneOncePerDay() {
+  if (Date.now() - lastPruneAt < PRUNE_EVERY_MS) return;
+  lastPruneAt = Date.now();
+  try {
+    const removed = await pruneOperationalEvents();
+    if (removed > 0) console.log(`[DM Worker] Pruned ${removed} old operational events`);
+  } catch (error) {
+    const message = error instanceof Error ? error.message : "Unknown error";
+    console.error("[DM Worker] Pruning operational events failed:", message);
   }
 }
 

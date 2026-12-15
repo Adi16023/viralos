@@ -17,7 +17,7 @@ services:
     # Applies any pending Prisma migrations before the new version goes live.
     preDeployCommand: npm run db:migrate
     startCommand: npm run start
-    healthCheckPath: /api/health
+    healthCheckPath: /api/health/live
     envVars:
       - key: NODE_ENV
         value: production
