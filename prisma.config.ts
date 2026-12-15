@@ -3,12 +3,40 @@
 import "dotenv/config";
 import { defineConfig } from "prisma/config";
 
+/**
+ * The connection the Prisma CLI (migrate, db push, studio) uses. The app itself
+ * connects through lib/db/client.ts and is not affected.
+ *
+ * `prisma migrate deploy` holds a session-level advisory lock while it runs.
+ * Through a transaction pooler (Neon's "-pooler" host, PgBouncer) that lock
+ * stays on the pooled server connection if the deploy is cancelled, and every
+ * later migrate times out with P1002 waiting for it. Migrations therefore use
+ * DIRECT_DATABASE_URL when set, and otherwise Neon's direct host derived from
+ * DATABASE_URL.
+ */
+function migrationUrl(): string | undefined {
+  const direct = process.env["DIRECT_DATABASE_URL"];
+  if (direct) return direct;
+  const pooled = process.env["DATABASE_URL"];
+  if (!pooled) return undefined;
+  try {
+    const url = new URL(pooled);
+    if (url.hostname.endsWith(".neon.tech") && url.hostname.includes("-pooler.")) {
+      url.hostname = url.hostname.replace("-pooler.", ".");
+      return url.toString();
+    }
+  } catch {
+    // Not a parseable URL: hand it to Prisma unchanged and let it report.
+  }
+  return pooled;
+}
+
 export default defineConfig({
   schema: "prisma/schema.prisma",
   migrations: {
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env["DATABASE_URL"],
+    url: migrationUrl(),
   },
 });
